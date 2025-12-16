@@ -3,6 +3,7 @@
 namespace Synod\Plonker;
 
 use Psr\Container\ContainerInterface;
+use Synod\Plonker\Server\FpmServer;
 use Synod\Plonker\Server\FrankenPhpServer;
 use Synod\Plonker\Server\ReactPhpServer;
 use Synod\Plonker\Server\ServerInterface;
@@ -12,6 +13,8 @@ class ServerBuilder
     private const SERVER_FRANKEN_PHP = 1;
 
     private const SERVER_REACT_PHP = 2;
+
+    private const SERVER_FPM = 3;
 
     private int $server = self::SERVER_REACT_PHP;
 
@@ -55,6 +58,13 @@ class ServerBuilder
         return $this;
     }
 
+    public function useFpmServer(): ServerBuilder
+    {
+        $this->server = self::SERVER_FPM;
+
+        return $this;
+    }
+
     public function build(): ServerInterface
     {
         $app = new Application($this->container);
@@ -66,6 +76,7 @@ class ServerBuilder
         return match ($this->server) {
             self::SERVER_FRANKEN_PHP => new FrankenPhpServer($app),
             self::SERVER_REACT_PHP => new ReactPhpServer($app),
+            self::SERVER_FPM => new FpmServer($app),
             default => throw new \InvalidArgumentException("Unknown server '{$this->server}'."),
         };
     }

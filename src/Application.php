@@ -2,6 +2,9 @@
 
 namespace Synod\Plonker;
 
+use Monolog\Handler\StreamHandler;
+use Monolog\Level;
+use Monolog\Logger;
 use Psr\Container\ContainerInterface;
 use Synod\Plonker\Http\Exception as HttpException;
 use Synod\Plonker\Http\Request;
@@ -16,7 +19,7 @@ class Application
         private readonly ContainerInterface $container,
         private readonly bool $debug = false
     ) {
-        $this->container->set('router', $this->router = new RadixRouter());
+        $this->bindCoreComponents();
     }
 
     public function isDebug(): bool
@@ -24,9 +27,18 @@ class Application
         return $this->debug;
     }
 
-    public function ddd()
+    private function bindCoreComponents()
     {
+        $this->container->set('router', $this->router = new RadixRouter());
 
+        if (!$this->container->has('logger')) {
+            $this->container->set('logger', static function () {
+                $logger = new Logger('plonker');
+                $logger->pushHandler(new StreamHandler('php://stdout', Level::Debug));
+
+                return $logger;
+            });
+        }
     }
 
     public function get($route, $callback): self
@@ -101,27 +113,6 @@ class Application
 
     private function runHandler($handler, array $params): mixed
     {
-        if (is_callable($handler)) {
-            return $handler(...$params);
-        }
-
-        if (is_string($handler)) {
-            if (str_contains($handler, ':')) {
-                [$class, $method] = explode(':', $handler);
-                return new $class->$method(...$params);
-            } elseif (class_exists($handler)) {
-                return new $handler(...$params);
-            }
-        }
-
-        if (is_array($handler)) {
-            [$class, $method] = $handler;
-
-            if (class_exists($class)) {
-                return new $class->$method(...$params);
-            }
-        }
-
-        throw new \InvalidArgumentException('Handler is not callable.');
+        return $handler(...$params);
     }
 }

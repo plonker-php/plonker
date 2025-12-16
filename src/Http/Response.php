@@ -26,7 +26,7 @@ class Response
         }
 
         if ($this->statusCode) {
-            header("HTTP 1.1 {$this->statusCode}");
+            header("HTTP/1.1 {$this->statusCode} OK");
         }
 
         foreach ($this->headers as $name => $value) {
