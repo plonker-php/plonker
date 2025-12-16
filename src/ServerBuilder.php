@@ -19,9 +19,12 @@ class ServerBuilder
 
     private ?\Closure $routesBinder = null;
 
-    public static function create(): ServerBuilder
+    public static function fromContainer(ContainerInterface $container): ServerBuilder
     {
-        return new self();
+        $builder = new self();
+        $builder->withContainer($container);
+
+        return $builder;
     }
 
     public function withContainer(ContainerInterface $container): ServerBuilder

@@ -1,6 +1,6 @@
 {
 	frankenphp {
-		worker app.php
+		worker public/index.php
 	}
 }
 
@@ -25,6 +25,6 @@ localhost:7910 {
 	}
 
 	php_server {
-		try_files {path} app.php
+		try_files {path} index.php
 	}
 }

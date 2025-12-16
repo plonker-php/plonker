@@ -5,10 +5,13 @@ namespace Synod\Plonker\Http;
 class Response
 {
     public function __construct(
-        private int $status,
+        private int $statusCode,
         private string $content,
         private array $headers,
     ) {
+        if ($this->statusCode < 100 || $this->statusCode > 600) {
+            throw new \InvalidArgumentException('Invalid response status code');
+        }
     }
 
     public static function new(int $status, string $content, array $headers = []): Response
@@ -22,6 +25,10 @@ class Response
             return;
         }
 
+        if ($this->statusCode) {
+            header("HTTP 1.1 {$this->statusCode}");
+        }
+
         foreach ($this->headers as $name => $value) {
             header(sprintf('%s: %s', $name, $value));
         }
@@ -29,9 +36,9 @@ class Response
         echo $this->content;
     }
 
-    public function getStatus(): int
+    public function getStatusCode(): int
     {
-        return $this->status;
+        return $this->statusCode;
     }
 
     public function getHeaders(): array
@@ -44,9 +51,9 @@ class Response
         return $this->content;
     }
 
-    public function setStatus(int $status): self
+    public function withStatusCode(int $status): self
     {
-        $this->status = $status;
+        $this->statusCode = $status;
         return $this;
     }
 
@@ -62,7 +69,7 @@ class Response
         return $this;
     }
 
-    public function addHeader(string $key, string $value): self
+    public function withHeader(string $key, string $value): self
     {
         $this->headers[$key] = $value;
         return $this;

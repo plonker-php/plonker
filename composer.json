@@ -8,6 +8,11 @@
             "Synod\\Plonker\\": "src/"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
     "authors": [
         {
             "name": "fatrbaby",
@@ -18,12 +23,17 @@
         "php": ">=8.2",
         "wilaak/radix-router": "^3.5",
         "psr/container": "^2.0",
-        "symfony/dotenv": "^8.0",
         "react/http": "^1.11",
         "xiaker/gourd": "^4.0",
         "monolog/monolog": "^3.9"
     },
     "require-dev": {
-        "laravel/pint": "^1.26"
+        "laravel/pint": "^1.26",
+        "pestphp/pest": "^4.1"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
     }
 }

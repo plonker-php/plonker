@@ -2,13 +2,15 @@
 
 namespace Synod\Plonker\Http;
 
+use Synod\Plonker\Support\Arr;
+
 readonly class Request
 {
     public function __construct(
-        private array $queryParameters,
-        private array $postParameters,
-        private array $fileParameters,
-        private array $serverParameters,
+        private array $queries,
+        private array $posts,
+        private array $files,
+        private array $servers,
         private array $cookies
     ) {
     }
@@ -20,36 +22,36 @@ readonly class Request
 
     public function query(string $key, $default = null)
     {
-        return $this->queryParameters[$key] ?? $default;
+        return Arr::get($this->queries, $key, $default);
     }
 
     public function post(string $key, $default = null)
     {
-        return $this->postParameters[$key] ?? $default;
+        return Arr::get($this->posts, $key, $default);
     }
 
     public function file(string $key)
     {
-        return $this->fileParameters[$key] ?? null;
+        return Arr::get($this->files, $key);
     }
 
     public function server(string $key, $default = null)
     {
-        return $this->serverParameters[$key] ?? $default;
+        return Arr::get($this->servers, $key, $default);
     }
 
     public function cookie(string $key, $default = null)
     {
-        return $this->cookies[$key] ?? $default;
+        return Arr::get($this->cookies, $key, $default);
     }
 
-    public function method()
+    public function getMethod(): string
     {
         return $this->server('REQUEST_METHOD');
     }
 
-    public function path()
+    public function getUri(): string
     {
-        return parse_url($this->server('REQUEST_URI'), PHP_URL_PATH);
+        return (string)parse_url($this->server('REQUEST_URI'), PHP_URL_PATH);
     }
 }

@@ -2,10 +2,8 @@
 
 namespace Synod\Plonker;
 
-use Monolog\Logger;
-use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
-use Psr\Container\NotFoundExceptionInterface;
+use Synod\Plonker\Http\Exception as HttpException;
 use Synod\Plonker\Http\Request;
 use Synod\Plonker\Http\Response;
 use Wilaak\Http\RadixRouter;
@@ -14,13 +12,21 @@ class Application
 {
     private RadixRouter $router;
 
-    /**
-     * @throws ContainerExceptionInterface
-     * @throws NotFoundExceptionInterface
-     */
-    public function __construct(private readonly ContainerInterface $container)
+    public function __construct(
+        private readonly ContainerInterface $container,
+        private readonly bool $debug = false
+    ) {
+        $this->container->set('router', $this->router = new RadixRouter());
+    }
+
+    public function isDebug(): bool
     {
-        $this->router = $this->container->get('router');
+        return $this->debug;
+    }
+
+    public function ddd()
+    {
+
     }
 
     public function get($route, $callback): self
@@ -53,41 +59,37 @@ class Application
         return $this;
     }
 
-    /**
-     * @throws ContainerExceptionInterface
-     * @throws NotFoundExceptionInterface
-     */
     public function handle(Request $request): void
     {
         try {
-            /** @var Logger $logger */
-            $logger = $this->container->get('logger');
-
-            $matched = $this->router->lookup($request->method(), $request->path());
-
-            $logger->debug('handle request', [
-                'method' => $request->method(),
-                'path' => $request->path(),
-                'matched' => $matched,
-            ]);
+            $matched = $this->router->lookup($request->getMethod(), $request->getUri());
 
             $response = match ($matched['code']) {
-                200 => $matched['handler'](...$matched['params']),
-                404 => Response::new(404, 'Not Found'),
-                405 => Response::new(405, 'Method Not Allowed'),
-                default => Response::new(500, 'Internal Server Error'),
+                200 => $this->runHandler($matched['handler'], $matched['params']),
+                404 => new HttpException(404, 'Not Found'),
+                405 => new HttpException(405, 'Method Not Allowed'),
+                default => new HttpException(500, 'Internal Server Error'),
             };
+
+            if ($response instanceof HttpException) {
+                Response::new($response->getCode(), $response->getMessage())->send();
+                return;
+            }
 
             if ($response instanceof Response) {
                 $response->send();
+                return;
             }
         } catch (\Throwable $throwable) {
             $content = [
                 'message' => $throwable->getMessage(),
                 'file' => $throwable->getFile(),
                 'line' => $throwable->getLine(),
-                'trace' => $throwable->getTrace(),
             ];
+
+            if ($this->debug) {
+                $content['trace'] = $throwable->getTrace();
+            }
 
             $headers = [
                 'Content-Type' => 'application/json',
@@ -95,5 +97,31 @@ class Application
 
             Response::new(500, json_encode($content, 448), $headers)->send();
         }
+    }
+
+    private function runHandler($handler, array $params): mixed
+    {
+        if (is_callable($handler)) {
+            return $handler(...$params);
+        }
+
+        if (is_string($handler)) {
+            if (str_contains($handler, ':')) {
+                [$class, $method] = explode(':', $handler);
+                return new $class->$method(...$params);
+            } elseif (class_exists($handler)) {
+                return new $handler(...$params);
+            }
+        }
+
+        if (is_array($handler)) {
+            [$class, $method] = $handler;
+
+            if (class_exists($class)) {
+                return new $class->$method(...$params);
+            }
+        }
+
+        throw new \InvalidArgumentException('Handler is not callable.');
     }
 }
