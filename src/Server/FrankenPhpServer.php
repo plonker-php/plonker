@@ -8,6 +8,12 @@ class FrankenPhpServer extends AbstractServer
 {
     public function start(): void
     {
+        if (!function_exists('frankenphp_handle_request')) {
+            echo 'FrankenPHP must be in worker mode to use.';
+
+            exit(1);
+        }
+
         $plonker = $this->plonker;
         ignore_user_abort(true);
 

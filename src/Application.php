@@ -2,10 +2,12 @@
 
 namespace Synod\Plonker;
 
+use Fatrbaby\Termite\Path;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
 use Monolog\Logger;
 use Psr\Container\ContainerInterface;
+use Synod\Plonker\Config\Repository;
 use Synod\Plonker\Http\Exception as HttpException;
 use Synod\Plonker\Http\Request;
 use Synod\Plonker\Http\Response;
@@ -17,28 +19,41 @@ class Application
 
     public function __construct(
         private readonly ContainerInterface $container,
-        private readonly bool $debug = false
+        private readonly Repository $config,
+        private readonly string $basePath,
     ) {
-        $this->bindCoreComponents();
+        $this->initCoreComponents();
     }
 
-    public function isDebug(): bool
-    {
-        return $this->debug;
-    }
-
-    private function bindCoreComponents()
+    private function initCoreComponents(): void
     {
         $this->container->set('router', $this->router = new RadixRouter());
 
         if (!$this->container->has('logger')) {
             $this->container->set('logger', static function () {
                 $logger = new Logger('plonker');
-                $logger->pushHandler(new StreamHandler('php://stdout', Level::Debug));
+                $logger->pushHandler(
+                    new StreamHandler(Path::join($this->getBasePath(), 'var/logs/app.log'), Level::Debug)
+                );
 
                 return $logger;
             });
         }
+    }
+
+    public function isDebug(): bool
+    {
+        return $this->config->get('debug', false);
+    }
+
+    public function isInConsole(): bool
+    {
+        return \PHP_SAPI === 'cli';
+    }
+
+    public function getBasePath(): string
+    {
+        return $this->basePath;
     }
 
     public function get($route, $callback): self
@@ -99,7 +114,7 @@ class Application
                 'line' => $throwable->getLine(),
             ];
 
-            if ($this->debug) {
+            if ($this->isDebug()) {
                 $content['trace'] = $throwable->getTrace();
             }
 

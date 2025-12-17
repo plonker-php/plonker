@@ -2,6 +2,7 @@
 
 namespace Synod\Plonker\Config;
 
+use RuntimeException;
 use Synod\Plonker\Support\Arr;
 
 class Repository
@@ -10,9 +11,35 @@ class Repository
     {
     }
 
+    public static function fromPhpFile(string $path): Repository
+    {
+        if (!file_exists($path)) {
+            throw new RuntimeException("Config file {$path} does not exist");
+        }
+
+        $items = include $path;
+
+        if (!is_array($items)) {
+            throw new RuntimeException("Invalid config file {$path}");
+        }
+
+        return self::fromArray($items);
+    }
+
     public static function fromArray(array $items): Repository
     {
         return new self($items);
+    }
+
+    public function merge(Repository|array $config): Repository
+    {
+        if ($config instanceof Repository) {
+            $config = $config->all();
+        }
+
+        $this->items = array_merge($this->items, $config);
+
+        return $this;
     }
 
     public function get(string $key, $default = null)
@@ -28,5 +55,10 @@ class Repository
     public function set(string $key, $value): array
     {
         return Arr::set($this->items, $key, $value);
+    }
+
+    public function all(): array
+    {
+        return $this->items;
     }
 }

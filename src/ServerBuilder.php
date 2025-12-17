@@ -3,10 +3,10 @@
 namespace Synod\Plonker;
 
 use Psr\Container\ContainerInterface;
-use Synod\Plonker\Server\FpmServer;
+use Synod\Plonker\Config\Repository;
+use Synod\Plonker\Server\AbstractServer;
 use Synod\Plonker\Server\FrankenPhpServer;
 use Synod\Plonker\Server\ReactPhpServer;
-use Synod\Plonker\Server\ServerInterface;
 
 class ServerBuilder
 {
@@ -14,18 +14,22 @@ class ServerBuilder
 
     private const SERVER_REACT_PHP = 2;
 
-    private const SERVER_FPM = 3;
-
     private int $server = self::SERVER_REACT_PHP;
+
+    private ?Application $application = null;
 
     private ?ContainerInterface $container = null;
 
-    private ?\Closure $routesBinder = null;
+    private ?Repository $config = null;
 
-    public static function fromContainer(ContainerInterface $container): ServerBuilder
+    private ?\Closure $routesHandler = null;
+
+    private ?string $basePath = null;
+
+    public static function configure(string $basePath): ServerBuilder
     {
         $builder = new self();
-        $builder->withContainer($container);
+        $builder->basePath = $basePath;
 
         return $builder;
     }
@@ -37,9 +41,16 @@ class ServerBuilder
         return $this;
     }
 
+    public function withConfigFile(string $config): ServerBuilder
+    {
+        $this->config = Repository::fromPhpFile($config);
+
+        return $this;
+    }
+
     public function withRoutes(\Closure $binder): ServerBuilder
     {
-        $this->routesBinder = $binder;
+        $this->routesHandler = $binder;
 
         return $this;
     }
@@ -58,26 +69,30 @@ class ServerBuilder
         return $this;
     }
 
-    public function useFpmServer(): ServerBuilder
+    public function build(): ServerBuilder
     {
-        $this->server = self::SERVER_FPM;
+        $this->application = $app = new Application($this->container, $this->config, $this->basePath);
+
+        if ($this->routesHandler) {
+            ($this->routesHandler)($app);
+        }
 
         return $this;
     }
 
-    public function build(): ServerInterface
+    public function buildServer(): AbstractServer
     {
-        $app = new Application($this->container);
-
-        if ($this->routesBinder) {
-            ($this->routesBinder)($app);
-        }
+        $app = $this->application;
 
         return match ($this->server) {
             self::SERVER_FRANKEN_PHP => new FrankenPhpServer($app),
             self::SERVER_REACT_PHP => new ReactPhpServer($app),
-            self::SERVER_FPM => new FpmServer($app),
             default => throw new \InvalidArgumentException("Unknown server '{$this->server}'."),
         };
+    }
+
+    public function getApplication(): Application
+    {
+        return $this->application;
     }
 }

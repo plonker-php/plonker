@@ -25,7 +25,8 @@
         "psr/container": "^2.0",
         "react/http": "^1.11",
         "xiaker/gourd": "^4.0",
-        "monolog/monolog": "^3.9"
+        "monolog/monolog": "^3.9",
+        "fatrbaby/termite": "^1.0"
     },
     "require-dev": {
         "laravel/pint": "^1.26",
