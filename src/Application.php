@@ -11,6 +11,7 @@ use Synod\Plonker\Config\Repository;
 use Synod\Plonker\Http\Exception as HttpException;
 use Synod\Plonker\Http\Request;
 use Synod\Plonker\Http\Response;
+use Tracy\Debugger;
 use Wilaak\Http\RadixRouter;
 
 class Application
@@ -22,10 +23,10 @@ class Application
         private readonly Repository $config,
         private readonly string $basePath,
     ) {
-        $this->initCoreComponents();
+        $this->initialize();
     }
 
-    private function initCoreComponents(): void
+    private function initialize(): void
     {
         $this->container->set('router', $this->router = new RadixRouter());
 
@@ -39,6 +40,15 @@ class Application
                 return $logger;
             });
         }
+
+        Debugger::enable($this->isDebug() ? Debugger::Development : Debugger::Production);
+        Debugger::$strictMode = $this->isDebug();
+        Debugger::$showBar = !$this->isInConsole() && $this->isDebug();
+    }
+
+    public function getContainer(): ContainerInterface
+    {
+        return $this->container;
     }
 
     public function isDebug(): bool
@@ -88,41 +98,22 @@ class Application
 
     public function handle(Request $request): void
     {
-        try {
-            $matched = $this->router->lookup($request->getMethod(), $request->getUri());
+        $matched = $this->router->lookup($request->getMethod(), $request->getUri());
 
-            $response = match ($matched['code']) {
-                200 => $this->runHandler($matched['handler'], $matched['params']),
-                404 => new HttpException(404, 'Not Found'),
-                405 => new HttpException(405, 'Method Not Allowed'),
-                default => new HttpException(500, 'Internal Server Error'),
-            };
+        $response = match ($matched['code']) {
+            200 => $this->runHandler($matched['handler'], $matched['params']),
+            404 => new HttpException(404, 'Not Found'),
+            405 => new HttpException(405, 'Method Not Allowed'),
+            default => new HttpException(500, 'Internal Server Error'),
+        };
 
-            if ($response instanceof HttpException) {
-                Response::new($response->getCode(), $response->getMessage())->send();
-                return;
-            }
+        if ($response instanceof HttpException) {
+            Response::create($response->getCode(), $response->getMessage())->send();
+            return;
+        }
 
-            if ($response instanceof Response) {
-                $response->send();
-                return;
-            }
-        } catch (\Throwable $throwable) {
-            $content = [
-                'message' => $throwable->getMessage(),
-                'file' => $throwable->getFile(),
-                'line' => $throwable->getLine(),
-            ];
-
-            if ($this->isDebug()) {
-                $content['trace'] = $throwable->getTrace();
-            }
-
-            $headers = [
-                'Content-Type' => 'application/json',
-            ];
-
-            Response::new(500, json_encode($content, 448), $headers)->send();
+        if ($response instanceof Response) {
+            $response->send();
         }
     }
 

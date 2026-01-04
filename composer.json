@@ -26,7 +26,8 @@
         "react/http": "^1.11",
         "xiaker/gourd": "^4.0",
         "monolog/monolog": "^3.9",
-        "fatrbaby/termite": "^1.0"
+        "fatrbaby/termite": "^1.0",
+        "tracy/tracy": "^2.11"
     },
     "require-dev": {
         "laravel/pint": "^1.26",
